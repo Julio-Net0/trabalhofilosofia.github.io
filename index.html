@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IA tem viés? — Seminário Filosófico</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --bg2: #111a33;
+      --card: rgba(255,255,255,0.09);
+      --card2: rgba(255,255,255,0.14);
+      --text: #f6f7fb;
+      --muted: #b9c0d4;
+      --accent: #8b5cf6;
+      --accent2: #22d3ee;
+      --warm: #fbbf24;
+      --danger: #fb7185;
+      --ok: #34d399;
+      --shadow: 0 30px 80px rgba(0,0,0,.35);
+      --radius: 28px;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; height: 100%; overflow: hidden; }
+    body {
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: radial-gradient(circle at 10% 10%, rgba(139,92,246,.35), transparent 30%),
+                  radial-gradient(circle at 85% 15%, rgba(34,211,238,.25), transparent 28%),
+                  linear-gradient(135deg, var(--bg), var(--bg2));
+      color: var(--text);
+    }
+
+    .deck { position: relative; width: 100vw; height: 100vh; }
+    .slide {
+      position: absolute;
+      inset: 0;
+      padding: 64px 82px 82px;
+      display: none;
+      opacity: 0;
+      transform: translateX(18px) scale(.99);
+      transition: opacity .35s ease, transform .35s ease;
+      overflow: hidden;
+    }
+    .slide.active { display: block; opacity: 1; transform: translateX(0) scale(1); }
+
+    .noise {
+      position: absolute; inset: 0; pointer-events: none; opacity: .045;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 220 220' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noiseFilter'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noiseFilter)'/%3E%3C/svg%3E");
+    }
+    .orb { position: absolute; border-radius: 999px; filter: blur(10px); opacity: .38; }
+    .orb.one { width: 280px; height: 280px; right: -90px; top: 80px; background: var(--accent2); }
+    .orb.two { width: 220px; height: 220px; left: -80px; bottom: 50px; background: var(--accent); }
+    .orb.three { width: 130px; height: 130px; right: 22%; bottom: 12%; background: var(--warm); opacity: .22; }
+
+    .kicker {
+      color: var(--accent2);
+      text-transform: uppercase;
+      letter-spacing: .18em;
+      font-weight: 800;
+      font-size: 15px;
+      margin-bottom: 14px;
+    }
+    h1, h2, h3 { margin: 0; line-height: 1.02; letter-spacing: -.04em; }
+    h1 { font-size: clamp(58px, 8vw, 112px); max-width: 950px; }
+    h2 { font-size: clamp(42px, 5.5vw, 72px); max-width: 980px; }
+    h3 { font-size: 30px; margin-bottom: 16px; }
+    p { font-size: 24px; line-height: 1.38; color: var(--muted); margin: 18px 0 0; max-width: 900px; }
+    strong { color: var(--text); }
+
+    .title-grid {
+      height: 100%; display: grid; grid-template-columns: 1.1fr .9fr; gap: 60px; align-items: center;
+    }
+    .badge-row { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 34px; }
+    .badge {
+      border: 1px solid rgba(255,255,255,.18);
+      background: rgba(255,255,255,.08);
+      color: var(--text);
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 17px;
+      font-weight: 700;
+    }
+    .hero-card {
+      position: relative;
+      min-height: 520px;
+      border-radius: 40px;
+      background: linear-gradient(155deg, rgba(255,255,255,.16), rgba(255,255,255,.04));
+      border: 1px solid rgba(255,255,255,.16);
+      box-shadow: var(--shadow);
+      padding: 34px;
+      overflow: hidden;
+    }
+    .hero-card:before {
+      content: ""; position: absolute; inset: -35%;
+      background: conic-gradient(from 40deg, rgba(139,92,246,.0), rgba(139,92,246,.55), rgba(34,211,238,.45), rgba(251,191,36,.4), rgba(139,92,246,.0));
+      animation: spin 16s linear infinite;
+      opacity: .35;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .hero-inner { position: relative; height: 100%; display: flex; flex-direction: column; justify-content: space-between; }
+    .big-symbol { font-size: 108px; line-height: 1; margin-bottom: 12px; }
+    .quote {
+      font-size: 34px; line-height: 1.18; font-weight: 800; letter-spacing: -.03em;
+      color: var(--text);
+    }
+
+    .split { height: 100%; display: grid; grid-template-columns: .92fr 1.08fr; gap: 52px; align-items: center; }
+    .split.reverse { grid-template-columns: 1.08fr .92fr; }
+    .panel {
+      background: var(--card);
+      border: 1px solid rgba(255,255,255,.16);
+      border-radius: var(--radius);
+      padding: 34px;
+      box-shadow: var(--shadow);
+      backdrop-filter: blur(14px);
+    }
+    .panel.wide { padding: 42px; }
+    .idea { font-size: 36px; color: var(--text); font-weight: 850; line-height: 1.12; letter-spacing: -.035em; }
+    .formula {
+      display: grid; gap: 16px; margin-top: 26px;
+    }
+    .formula .row {
+      display: grid; grid-template-columns: 62px 1fr; gap: 18px; align-items: center;
+      padding: 18px 20px; background: rgba(255,255,255,.08); border-radius: 22px;
+    }
+    .num {
+      width: 46px; height: 46px; border-radius: 15px; display: grid; place-items: center;
+      background: linear-gradient(135deg, var(--accent), var(--accent2)); font-weight: 900; color: white;
+    }
+    .row span:last-child { font-size: 24px; font-weight: 750; }
+
+    .diagram { min-height: 430px; display: flex; align-items: center; justify-content: center; }
+    .cave { display: flex; flex-direction: column; gap: 20px; width: 100%; max-width: 450px; position: relative; }
+    .shape {
+      border-radius: 20px; border: 1px solid rgba(255,255,255,.15); background: rgba(255,255,255,.08); display: flex; align-items: center; justify-content: center; padding: 20px; text-align: center; font-weight: 850; color: var(--text);
+      box-shadow: 0 10px 30px rgba(0,0,0,.2); width: 100%;
+    }
+    .shape.world { background: rgba(52,211,153,.16); }
+    .shape.data { background: rgba(34,211,238,.16); }
+    .shape.model { background: rgba(139,92,246,.18); }
+    .shape.bias { background: rgba(251,113,133,.16); }
+    .flow-arrow { text-align: center; font-size: 24px; color: rgba(255,255,255,.5); font-weight: 900; }
+
+    .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 22px; margin-top: 34px; }
+    .cards.two { grid-template-columns: repeat(2, 1fr); }
+    .card {
+      padding: 26px; min-height: 210px; border-radius: 26px; background: var(--card); border: 1px solid rgba(255,255,255,.14); box-shadow: 0 20px 55px rgba(0,0,0,.22);
+    }
+    .card .icon { font-size: 40px; margin-bottom: 14px; }
+    .card h3 { font-size: 27px; }
+    .card p { font-size: 19px; margin-top: 10px; }
+
+    .timeline { margin-top: 34px; display: grid; gap: 18px; }
+    .step { display: grid; grid-template-columns: 160px 1fr; gap: 20px; align-items: stretch; }
+    .step .time { display: grid; place-items: center; border-radius: 20px; background: rgba(139,92,246,.2); font-size: 20px; font-weight: 900; color: white; }
+    .step .content { padding: 20px 24px; border-radius: 20px; background: rgba(255,255,255,.08); border: 1px solid rgba(255,255,255,.13); font-size: 22px; font-weight: 700; color: var(--text); }
+
+    .big-quote {
+      font-size: clamp(42px, 5.6vw, 78px);
+      line-height: 1.05;
+      letter-spacing: -.055em;
+      font-weight: 950;
+      max-width: 1100px;
+    }
+    .mark { color: var(--accent2); }
+    .warm { color: var(--warm); }
+    .danger { color: var(--danger); }
+    .ok { color: var(--ok); }
+
+    .chips { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 26px; }
+    .chip { padding: 12px 18px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.13); border-radius: 999px; font-weight: 800; color: var(--text); }
+
+    .footer {
+      position: absolute; left: 82px; right: 82px; bottom: 28px; display: flex; justify-content: space-between; align-items: center; color: rgba(255,255,255,.58); font-size: 14px; letter-spacing: .05em; text-transform: uppercase;
+    }
+    .progress-wrap { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; background: rgba(255,255,255,.08); }
+    .progress { height: 100%; width: 0; background: linear-gradient(90deg, var(--accent), var(--accent2)); transition: width .25s ease; }
+    .nav { position: absolute; right: 28px; top: 28px; display: flex; gap: 12px; z-index: 50; }
+    button {
+      color: var(--text); border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.1); border-radius: 15px; padding: 10px 14px; font-weight: 900; cursor: pointer;
+      backdrop-filter: blur(12px);
+    }
+    button:hover { background: rgba(255,255,255,.18); }
+
+    .ref-layout { height: calc(100% - 60px); display: grid; grid-template-rows: auto 1fr; gap: 20px; }
+    .ref-tabs { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 18px; }
+    .ref-tab.active { background: linear-gradient(135deg, var(--accent), var(--accent2)); border-color: transparent; }
+    .ref-panel { min-height: 0; display: grid; grid-template-columns: 360px 1fr; gap: 24px; }
+    .ref-summary { padding: 26px; border-radius: 28px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.14); }
+    .ref-summary h3 { font-size: 26px; }
+    .ref-summary p { font-size: 18px; }
+    .ref-list { min-height: 0; overflow: auto; padding-right: 10px; display: grid; gap: 14px; }
+    .ref-group { border-radius: 24px; background: rgba(255,255,255,.09); border: 1px solid rgba(255,255,255,.13); padding: 20px 22px; }
+    .ref-group h3 { font-size: 22px; margin-bottom: 10px; color: var(--accent2); }
+    .ref-group ul { margin: 0; padding-left: 22px; }
+    .ref-group li { color: var(--text); font-size: 15px; line-height: 1.35; margin: 8px 0; }
+
+    .closing-grid { height: 100%; display: grid; grid-template-columns: .95fr 1.05fr; gap: 44px; align-items: center; }
+    .takeaways { display: grid; gap: 16px; }
+    .takeaway { padding: 18px 22px; border-radius: 22px; background: rgba(255,255,255,.09); border: 1px solid rgba(255,255,255,.13); font-size: 22px; font-weight: 800; }
+
+    .print-hint { position: absolute; right: 82px; bottom: 60px; color: rgba(255,255,255,.48); font-size: 14px; }
+
+    @media (max-width: 900px) {
+      html, body { overflow: auto; }
+      .deck { height: auto; }
+      .slide { position: relative; display: block !important; opacity: 1 !important; transform: none !important; min-height: 100vh; padding: 48px 28px 72px; }
+      .title-grid, .split, .split.reverse, .closing-grid, .ref-panel { grid-template-columns: 1fr; }
+      .cards, .cards.two { grid-template-columns: 1fr; }
+      .footer, .nav, .progress-wrap, .print-hint { display: none; }
+      h1 { font-size: 56px; } h2 { font-size: 42px; } p { font-size: 20px; }
+    }
+
+    @media print {
+      html, body { overflow: visible; background: white; }
+      .slide { page-break-after: always; position: relative; display: block !important; opacity: 1 !important; transform: none !important; width: 100vw; height: 100vh; }
+      .nav, .progress-wrap { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="deck" id="deck">
+    <div class="nav">
+      <button id="prevBtn">←</button>
+      <button id="nextBtn">→</button>
+    </div>
+    <div class="progress-wrap"><div class="progress" id="progress"></div></div>
+    <div class="noise"></div>
+
+    <!-- 1 TITLE -->
+    <section class="slide active">
+      <div class="orb one"></div><div class="orb two"></div><div class="orb three"></div>
+      <div class="title-grid">
+        <div>
+          <div class="kicker">Seminário • Filosofia & Inteligência Artificial</div>
+          <h1>IA tem viés?</h1>
+          <p>Uma análise filosófica sobre dados, aprendizado, poder, consciência e responsabilidade técnica.</p>
+          <div class="badge-row">
+            <span class="badge">Júlio Neto</span>
+            <span class="badge">Victor Couto</span>
+            <span class="badge">Luiz Henrique</span>
+            <span class="badge">João Cobra</span>
+          </div>
+        </div>
+        <div class="hero-card">
+          <div class="hero-inner">
+            <div>
+              <div class="big-symbol">⌁</div>
+              <div class="quote">“A IA não é neutra — ela reflete escolhas humanas.”</div>
+            </div>
+            <p>Da caverna de Platão ao “truque de Deus” de Haraway.</p>
+          </div>
+        </div>
+      </div>
+      <div class="footer"><span>Slide 1</span><span>Título</span></div>
+    </section>
+
+    <!-- 2 thesis/route -->
+    <section class="slide">
+      <div class="split">
+        <div>
+          <div class="kicker">Mapa do argumento</div>
+          <h2>O viés aparece em quatro camadas</h2>
+          <p>A apresentação vai subindo de nível: dos dados para o modelo, do modelo para a sociedade, e da sociedade para a ética.</p>
+        </div>
+        <div class="panel wide">
+          <div class="timeline">
+            <div class="step"><div class="time">1</div><div class="content">Dados e representação: o mundo vira dataset.</div></div>
+            <div class="step"><div class="time">2</div><div class="content">Aprendizado e arquitetura: o modelo aprende escolhas.</div></div>
+            <div class="step"><div class="time">3</div><div class="content">Poder e técnica: quem constrói também define limites.</div></div>
+            <div class="step"><div class="time">4</div><div class="content">Consciência e ética: confiança exige responsabilidade.</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="footer"><span>Slide 2</span><span>Tese e roteiro</span></div>
+    </section>
+
+    <!-- 3 Integrante 1 -->
+    <section class="slide">
+      <div class="kicker">Júlio Neto • ~7 minutos</div>
+      <h2>O problema começa antes do algoritmo</h2>
+      <div class="cards">
+        <div class="card"><div class="icon">🏛️</div><h3>Platão</h3><p>A IA enxerga “sombras”: dados que representam o mundo, mas não são o mundo.</p></div>
+        <div class="card"><div class="icon">🗂️</div><h3>Aristóteles</h3><p>Classificar é reduzir a realidade a categorias criadas por humanos.</p></div>
+        <div class="card"><div class="icon">🤖</div><h3>Turing</h3><p>IA como imitação: se imita padrões, também imita preconceitos.</p></div>
+      </div>
+      <p><strong>Frase-guia:</strong> “A IA não vê o mundo; ela vê dados sobre o mundo.”</p>
+      <div class="footer"><span>Slide 3</span><span>Júlio Neto</span></div>
+    </section>
+
+    <!-- 4 Plato -->
+    <section class="slide">
+      <div class="split reverse">
+        <div class="panel wide">
+          <div class="diagram">
+            <div class="cave">
+              <div class="shape world">Mundo real<br/>complexo</div>
+              <div class="flow-arrow">↓</div>
+              <div class="shape data">Dataset<br/>“sombras”</div>
+              <div class="flow-arrow">↓</div>
+              <div class="shape model">Modelo<br/>aprende</div>
+              <div class="flow-arrow">↓</div>
+              <div class="shape bias">Viés<br/>normalizado</div>
+            </div>
+          </div>
+        </div>
+        <div>
+          <div class="kicker">Platão • Mito da Caverna</div>
+          <h2>A IA aprende sombras como se fossem realidade</h2>
+          <p>Datasets são recortes do mundo. Se esse recorte carrega desigualdades históricas, o modelo pode tratar essas desigualdades como padrão natural.</p>
+          <div class="chips"><span class="chip">Reconhecimento facial</span><span class="chip">Dados históricos</span><span class="chip">Representação</span></div>
+        </div>
+      </div>
+      <div class="footer"><span>Slide 4</span><span>Dados como sombras</span></div>
+    </section>
+
+    <!-- 5 Aristotle -->
+    <section class="slide">
+      <div class="split">
+        <div>
+          <div class="kicker">Aristóteles • Taxonomia</div>
+          <h2>Classificar é decidir o que importa</h2>
+          <p>Antes do modelo prever qualquer coisa, alguém escolhe variáveis, rótulos e categorias. Essa escolha simplifica a realidade e já carrega valores.</p>
+        </div>
+        <div class="panel">
+          <div class="idea">“Bom pagador”, “perfil ideal”, “risco alto”, “usuário engajado”</div>
+          <div class="formula">
+            <div class="row"><div class="num">1</div><span>O mundo real é contínuo e ambíguo.</span></div>
+            <div class="row"><div class="num">2</div><span>O sistema exige caixas discretas.</span></div>
+            <div class="row"><div class="num">3</div><span>As caixas viram decisão automatizada.</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="footer"><span>Slide 5</span><span>Classificação e redução</span></div>
+    </section>
+
+    <!-- 6 Turing/LLMs -->
+    <section class="slide">
+      <div class="kicker">Turing • Imitação • LLMs</div>
+      <div class="big-quote">IA não “entende” primeiro. Ela <span class="mark">imita padrões</span>.</div>
+      <div class="cards three">
+        <div class="card"><div class="icon">🔤</div><h3>Tokens</h3><p>Texto quebrado em partes menores para cálculo estatístico.</p></div>
+        <div class="card"><div class="icon">📈</div><h3>Probabilidade</h3><p>O modelo aprende sequências prováveis a partir do corpus.</p></div>
+        <div class="card"><div class="icon">⚠️</div><h3>Viés</h3><p>Padrões sociais discriminatórios também entram no aprendizado.</p></div>
+      </div>
+      <p><strong>Transição:</strong> “O problema não está só nos dados — está em como a máquina aprende com eles.”</p>
+      <div class="footer"><span>Slide 6</span><span>IA como imitação</span></div>
+    </section>
+
+    <!-- 7 Integrante 2 -->
+    <section class="slide">
+      <div class="kicker">Victor Couto • ~7 minutos</div>
+      <h2>Aprendizado não é neutralidade</h2>
+      <div class="cards two">
+        <div class="card"><div class="icon">📊</div><h3>Hume: indução</h3><p>A IA usa o passado para prever o futuro. Mas o passado contém injustiças.</p></div>
+        <div class="card"><div class="icon">🧩</div><h3>Kant: filtros</h3><p>Arquitetura, parâmetros e função de perda são lentes impostas ao modelo.</p></div>
+      </div>
+      <p><strong>Frase-guia:</strong> “Automatizar o passado é perpetuar o passado.”</p>
+      <div class="footer"><span>Slide 7</span><span>Victor Couto</span></div>
+    </section>
+
+    <!-- 8 Hume -->
+    <section class="slide">
+      <div class="split">
+        <div>
+          <div class="kicker">David Hume • Problema da Indução</div>
+          <h2>O passado não garante um futuro justo</h2>
+          <p>Machine learning é profundamente indutivo: aprende regularidades passadas e projeta essas regularidades em novas decisões.</p>
+          <p>Se o histórico de contratação, crédito ou policiamento é discriminatório, o modelo pode transformar discriminação em “precisão”.</p>
+        </div>
+        <div class="panel wide">
+          <div class="formula">
+            <div class="row"><div class="num">A</div><span>Dados históricos</span></div>
+            <div class="row"><div class="num">B</div><span>Padrões aprendidos</span></div>
+            <div class="row"><div class="num">C</div><span>Previsão automatizada</span></div>
+            <div class="row"><div class="num">!</div><span class="danger">Injustiça ganha aparência estatística</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="footer"><span>Slide 8</span><span>Indução e passado</span></div>
+    </section>
+
+    <!-- 9 Kant -->
+    <section class="slide">
+      <div class="split reverse">
+        <div class="panel wide">
+          <div class="idea">O modelo só “vê” aquilo que sua arquitetura permite ver.</div>
+          <div class="chips"><span class="chip">Arquitetura</span><span class="chip">Parâmetros</span><span class="chip">Loss function</span><span class="chip">Métrica de sucesso</span></div>
+        </div>
+        <div>
+          <div class="kicker">Immanuel Kant • Filtros a priori</div>
+          <h2>A matemática também é uma lente</h2>
+          <p>A função de perda define o que será otimizado. A métrica escolhida define o que significa “melhor”. A arquitetura delimita o tipo de padrão que pode ser percebido.</p>
+          <p><strong>Transição:</strong> “Se dados e modelos carregam escolhas, precisamos perguntar quem controla essas escolhas.”</p>
+        </div>
+      </div>
+      <div class="footer"><span>Slide 9</span><span>Arquitetura como lente</span></div>
+    </section>
+
+    <!-- 10 Integrante 3 -->
+    <section class="slide">
+      <div class="kicker">Luiz Henrique • ~8 minutos</div>
+      <h2>IA também é infraestrutura, poder e influência</h2>
+      <div class="cards">
+        <div class="card"><div class="icon">⚖️</div><h3>Foucault</h3><p>Quem controla dados e modelos também influencia regimes de verdade.</p></div>
+        <div class="card"><div class="icon">🎯</div><h3>Microtargeting</h3><p>Dados são usados para prever e influenciar comportamento.</p></div>
+        <div class="card"><div class="icon">⚙️</div><h3>Heidegger</h3><p>A técnica pode reduzir pessoas a recursos e métricas.</p></div>
+      </div>
+      <div class="footer"><span>Slide 10</span><span>Luiz Henrique</span></div>
+    </section>
+
+    <!-- 11 Foucault -->
+    <section class="slide">
+      <div class="big-quote">Quem tem infraestrutura para treinar modelos também disputa o que conta como <span class="warm">verdade</span>.</div>
+      <p>Grandes modelos exigem dados, energia, pesquisa, GPUs, data centers e capital. Isso concentra a criação de IA em poucas organizações.</p>
+      <div class="chips"><span class="chip">Poder-saber</span><span class="chip">Big Techs</span><span class="chip">Infraestrutura</span><span class="chip">Visão de mundo</span></div>
+      <div class="footer"><span>Slide 11</span><span>Foucault e poder-saber</span></div>
+    </section>
+
+    <!-- 12 Microtargeting -->
+    <section class="slide">
+      <div class="split">
+        <div>
+          <div class="kicker">Microtargeting • Dados</div>
+          <h2>A IA não só prevê você — ela pode te influenciar</h2>
+          <p>Com dados de comportamento, sistemas podem segmentar mensagens, anúncios e recomendações para influenciar suas decisões invisivelmente.</p>
+        </div>
+        <div class="panel wide">
+          <div class="formula">
+            <div class="row"><div class="num">1</div><span>Coleta de rastros digitais</span></div>
+            <div class="row"><div class="num">2</div><span>Inferência de preferências</span></div>
+            <div class="row"><div class="num">3</div><span>Conteúdo hiper-direcionado</span></div>
+            <div class="row"><div class="num">4</div><span class="danger">Manipulação do comportamento</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="footer"><span>Slide 12</span><span>Microtargeting</span></div>
+    </section>
+
+    <!-- 13 Personality -->
+    <section class="slide">
+      <div class="split reverse">
+        <div class="panel wide">
+          <div class="idea">O ser humano reduzido a números e pontuações em um banco de dados.</div>
+          <div class="chips"><span class="chip">NEO PI-R</span><span class="chip">Big Five</span><span class="chip">Psicometria</span><span class="chip">Reducionismo</span></div>
+        </div>
+        <div>
+          <div class="kicker">Modelos de Personalidade</div>
+          <h2>Psicologia como matemática</h2>
+          <p>A IA tenta mapear a personalidade humana (como o teste NEO PI-R) reduzindo características psicológicas complexas a traços quantificáveis.</p>
+          <p>O risco é acreditar que uma pessoa se resume ao seu histórico de cliques.</p>
+        </div>
+      </div>
+      <div class="footer"><span>Slide 13</span><span>Modelos de personalidade</span></div>
+    </section>
+
+    <!-- 14 Heidegger -->
+    <section class="slide">
+      <div class="split reverse">
+        <div class="panel wide">
+          <div class="idea">Cliques, tempo de tela, risco de inadimplência, produtividade, engajamento.</div>
+          <p>Quando tudo vira métrica, o humano passa a ser tratado como recurso otimizável.</p>
+        </div>
+        <div>
+          <div class="kicker">Heidegger • Gestell</div>
+          <h2>A técnica enquadra o humano</h2>
+          <p>O risco é deixar de ver pessoas como sujeitos complexos e passar a vê-las como objetos de cálculo e extração.</p>
+          <p><strong>Transição:</strong> “Se a IA molda comportamento e percepção, como podemos confiar nela?”</p>
+        </div>
+      </div>
+      <div class="footer"><span>Slide 14</span><span>Técnica e enquadramento</span></div>
+    </section>
+
+    <!-- 15 Integrante 4 -->
+    <section class="slide">
+      <div class="kicker">João Cobra • ~8 minutos</div>
+      <h2>Consciência, criatividade e responsabilidade</h2>
+      <div class="cards">
+        <div class="card"><div class="icon">🌍</div><h3>Haraway</h3><p>Não existe visão de “lugar nenhum”. Todo conhecimento é situado.</p></div>
+        <div class="card"><div class="icon">🎨</div><h3>Criatividade e Consciência</h3><p>IA cria ou recombina? Pode haver arte sem experiência vivida?</p></div>
+        <div class="card"><div class="icon">🔐</div><h3>Confiança</h3><p>Sistemas injustos ou inexplicáveis geram rejeição na sociedade.</p></div>
+      </div>
+      <div class="footer"><span>Slide 15</span><span>João Cobra</span></div>
+    </section>
+
+    <!-- 16 Haraway -->
+    <section class="slide">
+      <div class="split">
+        <div>
+          <div class="kicker">Donna Haraway • Conhecimento situado</div>
+          <h2>A queda do “truque de Deus”</h2>
+          <p>O “truque de Deus” é a ilusão de observar tudo de fora, sem posição, interesse ou perspectiva. Sistemas de IA também partem de uma localização: equipe, dados, cultura, objetivo e mercado.</p>
+        </div>
+        <div class="panel wide">
+          <div class="big-quote" style="font-size:56px;">Toda IA tem um <span class="mark">ponto de vista</span>.</div>
+        </div>
+      </div>
+      <div class="footer"><span>Slide 16</span><span>Conhecimento situado</span></div>
+    </section>
+
+    <!-- 17 Creativity + Mary -->
+    <section class="slide">
+      <div class="split reverse">
+        <div class="panel wide">
+          <h3>Argumento da Mary</h3>
+          <p>Mary sabe tudo sobre cores, mas nunca viu vermelho. Quando vê, aprende algo novo.</p>
+          <div class="idea" style="margin-top:24px;">IA tem informação, mas não tem vivência.</div>
+        </div>
+        <div>
+          <div class="kicker">Arte e consciência</div>
+          <h2>IA cria ou recombina?</h2>
+          <p>A IA pode gerar arte com valor estético, mas a pergunta filosófica permanece: há intenção, experiência ou autoria?</p>
+          <div class="chips"><span class="chip">Criatividade</span><span class="chip">Autoria</span><span class="chip">Qualia</span><span class="chip">Consciência</span></div>
+        </div>
+      </div>
+      <div class="footer"><span>Slide 17</span><span>Criatividade e Experiência</span></div>
+    </section>
+
+    <!-- 18 Trust and Ethics -->
+    <section class="slide">
+      <div class="split">
+        <div>
+          <div class="kicker">Impacto na Confiança</div>
+          <h2>Sistemas opacos geram rejeição</h2>
+          <p>Quando a IA toma decisões injustas e inexplicáveis — negando créditos ou vagas de emprego de forma automatizada — a confiança humana na tecnologia é quebrada.</p>
+        </div>
+        <div class="panel wide">
+          <div class="formula">
+            <div class="row"><div class="num">⚠️</div><span>Injustiça nos resultados</span></div>
+            <div class="row"><div class="num">🔒</div><span>Falta de transparência (Black Box)</span></div>
+            <div class="row"><div class="num">📉</div><span class="danger">Perda de confiança social</span></div>
+            <div class="row"><div class="num">✓</div><span class="ok">Auditoria e Explicabilidade</span></div>
+          </div>
+        </div>
+      </div>
+      <div class="footer"><span>Slide 18</span><span>Confiança e Ética</span></div>
+    </section>
+
+    <!-- 19 conclusion -->
+    <section class="slide">
+      <div class="closing-grid">
+        <div>
+          <div class="kicker">Conclusão Final</div>
+          <h2>O viés não é um bug isolado</h2>
+          <p>É uma condição da tecnologia humana: nasce dos dados, das categorias, dos objetivos, das arquiteturas, das instituições e das relações de poder.</p>
+        </div>
+        <div class="takeaways">
+          <div class="takeaway">IA não entende → <span class="mark">imita</span></div>
+          <div class="takeaway">IA não vive → <span class="warm">calcula</span></div>
+          <div class="takeaway">IA não cria → <span style="color:var(--accent2)">recombina</span></div>
+          <div class="takeaway">IA não é neutra → <span class="danger">reflete poder</span></div>
+        </div>
+      </div>
+      <div class="footer"><span>Slide 19</span><span>Conclusão</span></div>
+    </section>
+
+    <!-- 20 references -->
+    <section class="slide" id="refsSlide">
+      <div class="ref-layout">
+        <div>
+          <div class="kicker">Referências reais • resumo por integrante</div>
+          <h2>Bibliografia essencial</h2>
+          <div class="ref-tabs">
+            <button class="ref-tab active" data-ref="p1">Júlio Neto</button>
+            <button class="ref-tab" data-ref="p2">Victor Couto</button>
+            <button class="ref-tab" data-ref="p3">Luiz Henrique</button>
+            <button class="ref-tab" data-ref="p4">João Cobra</button>
+          </div>
+        </div>
+        <div class="ref-panel">
+          <div class="ref-summary" id="refSummary"></div>
+          <div class="ref-list" id="refList"></div>
+        </div>
+      </div>
+      <div class="print-hint">Use as abas para alternar referências.</div>
+      <div class="footer"><span>Slide 20</span><span>Referências</span></div>
+    </section>
+  </div>
+
+  <script>
+    const slides = [...document.querySelectorAll('.slide')];
+    const progress = document.getElementById('progress');
+    let current = 0;
+
+    function showSlide(index) {
+      current = Math.max(0, Math.min(slides.length - 1, index));
+      slides.forEach((s, i) => s.classList.toggle('active', i === current));
+      progress.style.width = ((current + 1) / slides.length * 100) + '%';
+      history.replaceState(null, '', '#slide-' + (current + 1));
+    }
+
+    document.getElementById('prevBtn').addEventListener('click', () => showSlide(current - 1));
+    document.getElementById('nextBtn').addEventListener('click', () => showSlide(current + 1));
+    window.addEventListener('keydown', (e) => {
+      if (['ArrowRight', 'PageDown', ' '].includes(e.key)) showSlide(current + 1);
+      if (['ArrowLeft', 'PageUp'].includes(e.key)) showSlide(current - 1);
+      if (e.key === 'Home') showSlide(0);
+      if (e.key === 'End') showSlide(slides.length - 1);
+    });
+
+    const initial = location.hash.match(/slide-(\d+)/);
+    if (initial) showSlide(Number(initial[1]) - 1); else showSlide(0);
+
+    const refs = {
+      p1: {
+        title: 'Júlio Neto — Dados, representação e imitação',
+        summary: 'Base para defender que o viés começa na coleta, na classificação e na linguagem como imitação.',
+        groups: [
+          ['Platão — Mito da Caverna', ['PLATÃO. A República, Livro VII.', 'GEBRU, T. et al. “Datasheets for Datasets”. Communications of the ACM, 2021.', 'NOBLE, S. Algorithms of Oppression. NYU Press, 2018.']],
+          ['Aristóteles — Classificação', ['ARISTÓTELES. Categorias.', 'BOWKER, G.; STAR, S. Sorting Things Out: Classification and Its Consequences. MIT Press, 1999.', 'BAROCAS, S.; SELBST, A. “Big Data’s Disparate Impact”. California Law Review, 2016.']],
+          ['Turing — IA como imitação', ['TURING, A. “Computing Machinery and Intelligence”. Mind, 1950.', 'BENDER, E. M. et al. “On the Dangers of Stochastic Parrots”. FAccT, 2021.', 'MITCHELL, M. et al. “Model Cards for Model Reporting”. FAccT, 2019.']]
+        ]
+      },
+      p2: {
+        title: 'Victor Couto — Aprendizado e arquitetura',
+        summary: 'Base para explicar indução, aprendizagem com o passado, escolhas de arquitetura e interpretabilidade.',
+        groups: [
+          ['Hume — Indução', ['HUME, D. An Enquiry Concerning Human Understanding. 1748.', 'MEHRABI, N. et al. “A Survey on Bias and Fairness in Machine Learning”. ACM Computing Surveys, 2021.', 'KLEINBERG, J.; MULLAINATHAN, S.; RAGHAVAN, M. “Inherent Trade-Offs in the Fair Determination of Risk Scores”. ITCS, 2017.']],
+          ['Kant — Filtros a priori', ['KANT, I. Crítica da Razão Pura. 1781.', 'RUDIN, C. “Stop Explaining Black Box Models for High Stakes Decisions and Use Interpretable Models Instead”. Nature Machine Intelligence, 2019.', 'DOSHI-VELEZ, F.; KIM, B. “Towards a Rigorous Science of Interpretable Machine Learning”. arXiv, 2017.']]
+        ]
+      },
+      p3: {
+        title: 'Luiz Henrique — Poder, técnica e sociedade',
+        summary: 'Base para ligar IA a infraestrutura, vigilância, microtargeting, psicometria e redução do humano a métricas.',
+        groups: [
+          ['Foucault — Poder-saber', ['FOUCAULT, M. Vigiar e Punir. 1975.', 'FOUCAULT, M. A Arqueologia do Saber. 1969.', 'ZUBOFF, S. The Age of Surveillance Capitalism. PublicAffairs, 2019.']],
+          ['Microtargeting e personalidade', ['KOSINSKI, M.; STILLWELL, D.; GRAEPEL, T. “Private Traits and Attributes Are Predictable from Digital Records of Human Behavior”. PNAS, 2013.', 'TUFEKCI, Z. “Engineering the Public: Big Data, Surveillance and Computational Politics”. First Monday, 2014.', 'YOUYOU, W.; KOSINSKI, M.; STILLWELL, D. “Computer-based Personality Judgments Are More Accurate Than Those Made by Humans”. PNAS, 2015.']],
+          ['Heidegger — Técnica', ['HEIDEGGER, M. “A Questão da Técnica”. 1954.', 'EUBANKS, V. Automating Inequality. St. Martin’s Press, 2018.', 'PASQUALE, F. The Black Box Society. Harvard University Press, 2015.']]
+        ]
+      },
+      p4: {
+        title: 'João Cobra — Consciência, criatividade e ética',
+        summary: 'Base para fechar o seminário com conhecimento situado, consciência, arte, confiança e governança ética.',
+        groups: [
+          ['Haraway — Conhecimento situado', ['HARAWAY, D. “Situated Knowledges: The Science Question in Feminism and the Privilege of Partial Perspective”. Feminist Studies, 1988.', 'HARDING, S. Whose Science? Whose Knowledge?. Cornell University Press, 1991.', 'D’IGNAZIO, C.; KLEIN, L. Data Feminism. MIT Press, 2020.']],
+          ['Criatividade e consciência', ['JACKSON, F. “Epiphenomenal Qualia”. Philosophical Quarterly, 1982.', 'NAGEL, T. “What Is It Like to Be a Bat?”. Philosophical Review, 1974.', 'SEARLE, J. “Minds, Brains, and Programs”. Behavioral and Brain Sciences, 1980.', 'ELGAMMAL, A. et al. “CAN: Creative Adversarial Networks”. ICCC, 2017.']],
+          ['Confiança e ética em IA', ['FLORIDI, L. et al. “AI4People—An Ethical Framework for a Good AI Society”. Minds and Machines, 2018.', 'JOBIN, A.; IENCA, M.; VAYENA, E. “The Global Landscape of AI Ethics Guidelines”. Nature Machine Intelligence, 2019.', 'OECD. OECD Principles on Artificial Intelligence. 2019.', 'EUROPEAN UNION. Regulation (EU) 2024/1689 — Artificial Intelligence Act. 2024.']]
+        ]
+      }
+    };
+
+    const summaryEl = document.getElementById('refSummary');
+    const listEl = document.getElementById('refList');
+    function renderRefs(key) {
+      const r = refs[key];
+      summaryEl.innerHTML = `<h3>${r.title}</h3><p>${r.summary}</p>`;
+      listEl.innerHTML = r.groups.map(([title, items]) => `
+        <div class="ref-group">
+          <h3>${title}</h3>
+          <ul>${items.map(i => `<li>${i}</li>`).join('')}</ul>
+        </div>
+      `).join('');
+    }
+    document.querySelectorAll('.ref-tab').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.ref-tab').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        renderRefs(btn.dataset.ref);
+      });
+    });
+    renderRefs('p1');
+  </script>
+</body>
+</html>
